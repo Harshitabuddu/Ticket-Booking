@@ -18,12 +18,16 @@ export function createTestDb() {
 
 export const daysFromNow = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString();
 
+let codeCounter = 0;
+// Each call gets a fresh unique code, because event codes must be unique.
 export const validEvent = (over: Record<string, unknown> = {}) => ({
-  title: 'Rock Night',
+  code: `EVT-${++codeCounter}`,
+  name: 'Rock Night',
   venue: 'City Arena',
+  category: 'concert',
   date: daysFromNow(10),
   price: 499,
-  capacity: 100,
+  seatsAvailable: 100,
   ...over,
 });
 

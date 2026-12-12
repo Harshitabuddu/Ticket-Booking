@@ -16,44 +16,44 @@ describe('BookingService.book', () => {
   });
   afterEach(() => ctx.cleanup());
 
-  it('creates a confirmed booking with the total price', () => {
-    const e = events.create(validEvent({ price: 200, capacity: 10 }));
+  it('creates a confirmed booking with the total price and booking time', () => {
+    const e = events.create(validEvent({ price: 200, seatsAvailable: 10 }));
     const b = bookings.book(userId, e.id, 3);
-    expect(b).toMatchObject({ id: expect.any(Number), userId, eventId: e.id, quantity: 3, status: 'confirmed', totalPrice: 600 });
+    expect(b).toMatchObject({ id: expect.any(Number), userId, eventId: e.id, tickets: 3, status: 'confirmed', totalPrice: 600 });
+    expect(Number.isNaN(new Date(b.bookedAt).getTime())).toBe(false);
   });
 
-  it('reduces availableSeats on the event', () => {
-    const e = events.create(validEvent({ capacity: 10 }));
-    expect(events.get(e.id).availableSeats).toBe(10);
+  it('decreases seatsAvailable by the number of tickets', () => {
+    const e = events.create(validEvent({ seatsAvailable: 10 }));
     bookings.book(userId, e.id, 4);
-    expect(events.get(e.id).availableSeats).toBe(6);
-    expect(events.list()[0].availableSeats).toBe(6);
+    expect(events.get(e.id).seatsAvailable).toBe(6);
+    expect(events.list()[0].seatsAvailable).toBe(6);
   });
 
   it('allows booking exactly the remaining seats, then rejects further bookings (409)', () => {
-    const e = events.create(validEvent({ capacity: 5 }));
+    const e = events.create(validEvent({ seatsAvailable: 5 }));
     bookings.book(userId, e.id, 3);
     bookings.book(userId, e.id, 2);
     expect(() => bookings.book(userId, e.id, 1)).toThrow(expect.objectContaining({ status: 409 }));
   });
 
-  it('rejects booking more tickets than are available (409) and leaves seats untouched', () => {
-    const e = events.create(validEvent({ capacity: 5 }));
+  it('rejects more tickets than seats available (409) and leaves seats unchanged', () => {
+    const e = events.create(validEvent({ seatsAvailable: 5 }));
     expect(() => bookings.book(userId, e.id, 6)).toThrow(expect.objectContaining({ status: 409 }));
-    expect(events.get(e.id).availableSeats).toBe(5);
+    expect(events.get(e.id).seatsAvailable).toBe(5);
   });
 
-  it.each([[0], [-1], [11], [1.5], ['2' as any]])('rejects quantity %p with 400 (1 to 10 whole tickets)', (q) => {
-    const e = events.create(validEvent({ capacity: 50 }));
-    expect(() => bookings.book(userId, e.id, q)).toThrow(expect.objectContaining({ status: 400 }));
+  it.each([[0], [-1], [11], [1.5], ['2' as any]])('rejects tickets=%p with 400', (t) => {
+    const e = events.create(validEvent({ seatsAvailable: 50 }));
+    expect(() => bookings.book(userId, e.id, t)).toThrow(expect.objectContaining({ status: 400 }));
+    expect(events.get(e.id).seatsAvailable).toBe(50);
   });
 
   it('returns 404 for an unknown event', () => {
     expect(() => bookings.book(userId, 999, 1)).toThrow(expect.objectContaining({ status: 404 }));
   });
 
-  it('rejects booking an event that has already happened (400)', () => {
-    // Create the event "in the past" by giving EventService a clock set 30 days back.
+  it('rejects booking an event that has already started (400)', () => {
     const past = new EventService(ctx.db, () => new Date(Date.now() - 30 * 24 * 3600 * 1000));
     const e = past.create(validEvent({ date: daysFromNow(-5) }));
     expect(() => bookings.book(userId, e.id, 1)).toThrow(expect.objectContaining({ status: 400 }));

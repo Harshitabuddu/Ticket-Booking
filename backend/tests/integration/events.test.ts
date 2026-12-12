@@ -19,7 +19,7 @@ describe('/api/events', () => {
   it('admin can create an event (201)', async () => {
     const res = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ id: expect.any(Number), title: 'Rock Night', capacity: 100 });
+    expect(res.body).toMatchObject({ id: expect.any(Number), code: expect.any(String), name: 'Rock Night', category: 'concert', seatsAvailable: 100 });
   });
 
   it('a normal user cannot create an event (403)', async () => {
@@ -32,7 +32,7 @@ describe('/api/events', () => {
   });
 
   it('returns 400 for invalid event data', async () => {
-    const res = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ capacity: 0 }));
+    const res = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ seatsAvailable: -1 }));
     expect(res.status).toBe(400);
   });
 
@@ -42,7 +42,7 @@ describe('/api/events', () => {
     expect(list.status).toBe(200);
     expect(list.body).toHaveLength(1);
     const one = await request(app).get(`/api/events/${created.body.id}`).set(bearer(user));
-    expect(one.body.title).toBe('Rock Night');
+    expect(one.body.name).toBe('Rock Night');
   });
 
   it('returns 404 for a missing event and 400 for a non-numeric id', async () => {
@@ -52,10 +52,10 @@ describe('/api/events', () => {
 
   it('admin can update (200) but a user cannot (403)', async () => {
     const { body } = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
-    const ok = await request(app).put(`/api/events/${body.id}`).set(bearer(admin)).send({ title: 'Jazz' });
+    const ok = await request(app).put(`/api/events/${body.id}`).set(bearer(admin)).send({ name: 'Jazz' });
     expect(ok.status).toBe(200);
-    expect(ok.body.title).toBe('Jazz');
-    expect((await request(app).put(`/api/events/${body.id}`).set(bearer(user)).send({ title: 'x' })).status).toBe(403);
+    expect(ok.body.name).toBe('Jazz');
+    expect((await request(app).put(`/api/events/${body.id}`).set(bearer(user)).send({ name: 'x' })).status).toBe(403);
   });
 
   it('admin can delete (204) but a user cannot (403)', async () => {
