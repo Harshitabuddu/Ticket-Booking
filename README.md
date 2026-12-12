@@ -32,7 +32,7 @@ cd frontend && npm test            # Vitest + Testing Library
 ./scripts/test-report.sh           # regenerates docs/TEST_REPORT.md (with coverage)
 ```
 
-Latest run: **78 backend tests + 8 frontend tests passing, ~99% backend line coverage.** Full output: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
+Latest run: **backend 112 passed, frontend 16 passed, ~99.2% backend line coverage.** Full output: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 ## Architecture
 
@@ -59,37 +59,48 @@ Routes never contain rules; services throw `AppError(status, message)` and one e
 | `POST /api/auth/register` | anyone | `{name,email,password}` → always role `user` |
 | `POST /api/auth/login` | anyone | → `{token,user}` |
 | `GET /api/auth/me` | logged in | current user |
-| `GET /api/events`, `GET /api/events/:id` | logged in | includes `availableSeats` |
-| `POST/PUT/DELETE /api/events[/:id]` | **admin** | |
-| `POST /api/events/:id/bookings` | logged in | `{quantity}` |
-| `GET /api/bookings` | logged in | your bookings only |
-| `DELETE /api/bookings/:id` | owner | cancels (soft: status → `cancelled`) |
+| `GET /api/events` | logged in | **upcoming** events only |
+| `GET /api/events/search` | logged in | query: `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, `maxPrice` (all optional, combined with AND, upcoming only) |
+| `GET /api/events/:id` | logged in | any event, including past ones |
+| `POST /api/events` | **admin** | `{code,name,venue,category,date,price,seatsAvailable}` |
+| `PUT /api/events/:id` | **admin** | update details (seats change via add-seats and bookings) |
+| `DELETE /api/events/:id` | **admin** | refused (409) while confirmed bookings exist |
+| `POST /api/events/:id/add-seats` | **admin** | `{seats}` |
+| `POST /api/events/:id/book` | logged in | `{tickets}` |
+| `GET /api/bookings/me` | logged in | your bookings, newest first |
+| `POST /api/bookings/:id/cancel` | owner | 403 for other users |
 
-## Business rules (all enforced in the service layer and covered by tests)
+Errors are JSON: `{ "error": "clear message" }` with 400 (invalid input), 401/403 (auth), 404, or 409 (conflict, e.g. duplicate code, not enough seats, already cancelled).
 
-> ⚠️ **Assumptions:** these rules were chosen as a standard ticket-booking spec because the assessment text was not available while building. **Compare them with the actual assessment and adjust.** Each rule is a small, isolated test + service method, so changes are cheap.
+## Business rules (from the assessment, each covered by tests)
 
-- **Auth:** email unique (case-insensitive), password ≥ 8 chars and stored as a bcrypt hash, anyone can self-register only as `user`; admins come from `ADMIN_EMAIL`/`ADMIN_PASSWORD` or the seed script. Login errors never reveal whether an email exists.
-- **Events:** title/venue required, date must be in the future, price ≥ 0 (0 = free), capacity a whole number ≥ 1.
-- **Booking:** 1–10 whole tickets per booking; cannot exceed available seats (409); cannot book an event that already started; seat check + insert run in one SQLite transaction (no overselling).
-- **Cancellation:** only the owner (others get 404); not twice; not after the event started; cancelling frees the seats.
-- **Admin guards:** capacity cannot drop below seats already booked; an event with confirmed bookings cannot be deleted.
+- **Unique event code:** codes are trimmed and upper-cased, and a duplicate on create or update is rejected with 409 and a message naming the code.
+- **Ticket count:** a whole number ≥ 1 and ≤ seats available, otherwise 400/409, and seats stay unchanged.
+- **No past events:** booking an event whose date/time has passed is rejected.
+- **Booking record:** user, event, tickets, ticket price *at booking time*, total price, booking date/time and status (`confirmed` / `cancelled`). Later price edits never change an existing booking.
+- **Cancellation:** only the booking's owner (403 otherwise), only before the event starts, marks it `cancelled`, returns the tickets to seats available, and cannot happen twice.
+- **Roles:** creating/updating/deleting events and adding seats are admin-only. Self-registration always creates a `user`; admins come from `ADMIN_EMAIL`/`ADMIN_PASSWORD` or the seed script.
+
+Choices the assessment didn't specify: price must be ≥ 0 (0 = free); an event can be created with 0 seats; search and the event list show upcoming events only; deleting an event with confirmed bookings is refused.
 
 ## TDD workflow
 
-Every rule was built as **Red → Green → Refactor** and committed separately (`test:` → `feat:` → `refactor:`). Run `git log --oneline --reverse` to see the history. Each commit ends with a `Co-authored-by` trailer for the AI pair.
+Every rule was built as **Red → Green → Refactor** and committed separately (`test:` → `feat:` → `refactor:`). Run `git log --oneline --reverse` to read the story. Commits made with AI help end with a `Co-authored-by` trailer.
 
 ## My AI Usage
 
-> ✏️ **Edit this section in your own words before submitting. It must be true to what you actually did.**
+> ✏️ **Rewrite this in your own words before submitting. The assessment requires which tools you used, how you used them, and your reflection. Everything below must be true to what you actually did.**
 
-- **Tool:** Claude (Anthropic) via the Claude chat app, used as a pair-programming partner.
-- **What I asked it to do:** scaffold the project, and write failing tests first, then minimal implementations, then refactors, following strict Red-Green-Refactor. The prompts are saved in [`prompts/`](prompts/).
-- **What the AI produced:** the initial project structure, the tests, the service/route/middleware code and the React UI.
-- **What I did myself:** *(fill in: e.g. reviewed every file, ran the tests, checked the rules against the assessment, changed X, took the screenshots)*
-- **Things I verified or corrected:** *(fill in; one real example from this build: the AI first installed TypeScript 7, which `ts-jest` doesn't support, so the first "failing" test failed for the wrong reason. The history was redone with TypeScript 5 so the Red step fails for the right reason.)*
-- **Attribution:** AI-assisted commits carry a `Co-authored-by: Claude <noreply@anthropic.com>` trailer.
+**Tools:** Claude (Anthropic), in the Claude chat app. *(List any other tool you used.)*
+
+**How I used it:** *(Describe it honestly. For example: I asked Claude to scaffold the project and to write each failing test first, then the minimal code, then a refactor. Claude then corrected the model and endpoints once it saw the real assessment. I ran the tests, ...)*
+
+**Things I checked, changed or corrected:** *(Be specific. A real example from this build: Claude first installed TypeScript 7, which `ts-jest` doesn't support, so the first "failing" test failed for the wrong reason; the history was redone with TypeScript 5. Another: the first version was built on an assumed spec and was reworked to the real assessment, e.g. renaming fields, adding search, add-seats, unique codes and booking-time prices, and removing an invented 10-ticket limit.)*
+
+**Reflection on how AI changed my workflow:** *(Your own thoughts: what it sped up, what you had to verify, what you learned.)*
+
+Full chat history is in [`prompts/`](prompts/).
 
 ## Screenshots
 
-Add yours to `docs/screenshots/` and link them here: login, events list, sold-out state, my bookings, admin page.
+Add yours to `docs/screenshots/` and embed them here: login, events list with filters, a sold-out/started event, my bookings (with a cancelled one), admin page.
