@@ -14,5 +14,14 @@ export function authRoutes(auth: AuthService) {
     }
   });
 
+  router.post('/login', async (req, res, next) => {
+    try {
+      const { email, password } = req.body ?? {};
+      res.status(200).json(await auth.login(email, password));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }

@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { Db } from '../db';
 import { AppError } from '../errors';
 
@@ -17,6 +18,11 @@ export interface PublicUser {
 
 const BCRYPT_ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface LoginResult {
+  token: string;
+  user: PublicUser;
+}
 
 export class AuthService {
   constructor(private db: Db, private jwtSecret: string) {}
@@ -41,5 +47,28 @@ export class AuthService {
       .run(name, email, hash);
 
     return { id: Number(result.lastInsertRowid), name, email, role: 'user' };
+  }
+  async login(emailInput: string, password: string): Promise<LoginResult> {
+    const email = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
+    const row = this.db
+      .prepare('SELECT id, name, email, role, password_hash FROM users WHERE email = ?')
+      .get(email) as (PublicUser & { password_hash: string }) | undefined;
+
+    // Same error for "no such user" and "wrong password" so attackers can't probe which emails exist.
+    const ok = row && typeof password === 'string' && (await bcrypt.compare(password, row.password_hash));
+    if (!row || !ok) throw new AppError(401, 'Invalid email or password');
+
+    const user: PublicUser = { id: row.id, name: row.name, email: row.email, role: row.role };
+    const token = jwt.sign({ role: user.role }, this.jwtSecret, { subject: String(user.id), expiresIn: '8h' });
+    return { token, user };
+  }
+
+  async ensureAdmin(input: RegisterInput): Promise<void> {
+    const email = input.email.trim().toLowerCase();
+    if (this.db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return;
+    const hash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+    this.db
+      .prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')")
+      .run(input.name.trim(), email, hash);
   }
 }
