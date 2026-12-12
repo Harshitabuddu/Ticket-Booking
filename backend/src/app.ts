@@ -1,9 +1,25 @@
 import express from 'express';
+import { Db } from './db';
+import { errorHandler } from './middleware/errorHandler';
+import { authRoutes } from './routes/authRoutes';
+import { AuthService } from './services/authService';
 
-export function createApp() {
+export interface AppDeps {
+  db: Db;
+  jwtSecret: string;
+}
+
+export function createApp({ db, jwtSecret }: AppDeps) {
   const app = express();
+  app.use(express.json());
+
+  const authService = new AuthService(db, jwtSecret);
+
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
+  app.use('/api/auth', authRoutes(authService));
+
+  app.use(errorHandler);
   return app;
 }
