@@ -60,9 +60,9 @@ describe('booking endpoints', () => {
     expect(event.body.seatsAvailable).toBe(5);
   });
 
-  it("cancelling someone else's booking is refused", async () => {
+  it("cancelling someone else's booking is forbidden (403)", async () => {
     const { body } = await book(alice, 1);
-    expect((await request(app).post(`/api/bookings/${body.id}/cancel`).set(bearer(bob))).status).toBe(404);
+    expect((await request(app).post(`/api/bookings/${body.id}/cancel`).set(bearer(bob))).status).toBe(403);
   });
 
   it('admin cannot delete an event that has bookings (409)', async () => {

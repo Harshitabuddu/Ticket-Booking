@@ -32,10 +32,12 @@ describe('BookingService cancel/list and event delete guard', () => {
     expect(() => bookings.book(otherId, e.id, 2)).not.toThrow();
   });
 
-  it("cannot cancel someone else's booking", () => {
-    const e = events.create(validEvent());
-    const b = bookings.book(userId, e.id, 1);
-    expect(() => bookings.cancel(otherId, b.id)).toThrow(expect.objectContaining({ status: 404 }));
+  it("refuses to cancel someone else's booking (403) and leaves it confirmed", () => {
+    const e = events.create(validEvent({ seatsAvailable: 10 }));
+    const b = bookings.book(userId, e.id, 2);
+    expect(() => bookings.cancel(otherId, b.id)).toThrow(expect.objectContaining({ status: 403 }));
+    expect(bookings.listForUser(userId)[0].status).toBe('confirmed');
+    expect(events.get(e.id).seatsAvailable).toBe(8);
   });
 
   it('returns 404 for an unknown booking', () => {
