@@ -71,4 +71,10 @@ export class AuthService {
       .prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')")
       .run(input.name.trim(), email, hash);
   }
+
+  getUser(id: number): PublicUser {
+    const user = this.db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(id) as PublicUser | undefined;
+    if (!user) throw new AppError(401, 'User no longer exists');
+    return user;
+  }
 }

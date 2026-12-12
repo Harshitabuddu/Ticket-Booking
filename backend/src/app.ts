@@ -18,7 +18,7 @@ export function createApp({ db, jwtSecret }: AppDeps) {
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
-  app.use('/api/auth', authRoutes(authService));
+  app.use('/api/auth', authRoutes(authService, jwtSecret));
 
   app.use(errorHandler);
   return app;
