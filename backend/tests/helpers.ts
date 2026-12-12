@@ -15,3 +15,14 @@ export function createTestDb() {
     },
   };
 }
+
+export const daysFromNow = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString();
+
+export const validEvent = (over: Record<string, unknown> = {}) => ({
+  title: 'Rock Night',
+  venue: 'City Arena',
+  date: daysFromNow(10),
+  price: 499,
+  capacity: 100,
+  ...over,
+});
