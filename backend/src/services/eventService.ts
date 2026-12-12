@@ -35,7 +35,23 @@ export class EventService {
     return event;
   }
 
-  private validate(input: EventInput): EventInput {
+  update(id: number, patch: Partial<EventInput>): EventRecord {
+    const existing = this.get(id);
+    const merged = { ...existing, ...patch };
+    // Only enforce "must be in the future" when the date is actually being changed.
+    const clean = this.validate(merged, patch.date !== undefined);
+    this.db
+      .prepare('UPDATE events SET title = ?, venue = ?, date = ?, price = ?, capacity = ? WHERE id = ?')
+      .run(clean.title, clean.venue, clean.date, clean.price, clean.capacity, id);
+    return { id, ...clean };
+  }
+
+  delete(id: number): void {
+    this.get(id); // throws 404 if missing
+    this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
+  }
+
+  private validate(input: EventInput, checkFuture = true): EventInput {
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const venue = typeof input.venue === 'string' ? input.venue.trim() : '';
     if (!title) throw new AppError(400, 'Title is required');
@@ -43,7 +59,7 @@ export class EventService {
 
     const when = new Date(input.date);
     if (typeof input.date !== 'string' || Number.isNaN(when.getTime())) throw new AppError(400, 'A valid date is required');
-    if (when.getTime() <= this.now().getTime()) throw new AppError(400, 'Event date must be in the future');
+    if (checkFuture && when.getTime() <= this.now().getTime()) throw new AppError(400, 'Event date must be in the future');
 
     if (typeof input.price !== 'number' || !Number.isFinite(input.price) || input.price < 0) {
       throw new AppError(400, 'Price must be a number of 0 or more');
