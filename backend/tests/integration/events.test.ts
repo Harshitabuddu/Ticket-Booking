@@ -103,3 +103,22 @@ describe('GET /api/events/search', () => {
     ctx.cleanup();
   });
 });
+
+describe('POST /api/events/:id/add-seats', () => {
+  it('admin adds seats (200); user gets 403; bad input 400; unknown event 404', async () => {
+    const ctx = createTestDb();
+    const app = createApp({ db: ctx.db, jwtSecret: 'test-secret' });
+    const admin = await adminToken(app, ctx.db);
+    const user = await userToken(app);
+    const { body } = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ seatsAvailable: 10 }));
+
+    const ok = await request(app).post(`/api/events/${body.id}/add-seats`).set(bearer(admin)).send({ seats: 50 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.seatsAvailable).toBe(60);
+
+    expect((await request(app).post(`/api/events/${body.id}/add-seats`).set(bearer(user)).send({ seats: 5 })).status).toBe(403);
+    expect((await request(app).post(`/api/events/${body.id}/add-seats`).set(bearer(admin)).send({ seats: 0 })).status).toBe(400);
+    expect((await request(app).post('/api/events/999/add-seats').set(bearer(admin)).send({ seats: 5 })).status).toBe(404);
+    ctx.cleanup();
+  });
+});
