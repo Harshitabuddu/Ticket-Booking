@@ -1,10 +1,90 @@
-import Database from 'better-sqlite3';
+/* eslint-disable @typescript-eslint/no-require-imports */
 
-export type Db = Database.Database;
+export interface RunResult {
+  changes: number | bigint;
+  lastInsertRowid: number | bigint;
+}
+
+export interface Statement {
+  run(...params: unknown[]): RunResult;
+  get(...params: unknown[]): unknown;
+  all(...params: unknown[]): unknown[];
+}
+
+/** The small slice of a SQLite API that the services use. Both drivers below implement it. */
+export interface Db {
+  readonly driver: 'better-sqlite3' | 'node:sqlite';
+  prepare(sql: string): Statement;
+  exec(sql: string): void;
+  transaction<T>(fn: () => T): () => T;
+  close(): void;
+}
+
+// node:sqlite (built into Node 22.5+) returns null-prototype rows; copy them into plain objects.
+const plain = <T>(row: T): T => (row ? { ...row } : row);
+
+class NodeSqliteDb implements Db {
+  readonly driver = 'node:sqlite' as const;
+  private raw: any;
+  constructor(raw: any) {
+    this.raw = raw;
+  }
+  prepare(sql: string): Statement {
+    const st = this.raw.prepare(sql);
+    return {
+      run: (...p) => st.run(...p),
+      get: (...p) => plain(st.get(...p)),
+      all: (...p) => st.all(...p).map(plain),
+    };
+  }
+  exec(sql: string) {
+    this.raw.exec(sql);
+  }
+  transaction<T>(fn: () => T): () => T {
+    return () => {
+      this.raw.exec('BEGIN');
+      try {
+        const result = fn();
+        this.raw.exec('COMMIT');
+        return result;
+      } catch (err) {
+        this.raw.exec('ROLLBACK');
+        throw err;
+      }
+    };
+  }
+  close() {
+    this.raw.close();
+  }
+}
+
+/**
+ * Prefers better-sqlite3 (fast, native). It is an *optional* dependency: on machines where it
+ * cannot be installed (e.g. Windows with a very new Node and no C++ build tools) we fall back to
+ * Node's built-in node:sqlite. Set DB_DRIVER=node-sqlite to force the built-in driver.
+ */
+function open(file: string): Db {
+  if (process.env.DB_DRIVER !== 'node-sqlite') {
+    try {
+      const Better = require('better-sqlite3');
+      const db = new Better(file);
+      db.driver = 'better-sqlite3';
+      return db as Db;
+    } catch {
+      /* not installed or failed to load: fall through to node:sqlite */
+    }
+  }
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    return new NodeSqliteDb(new DatabaseSync(file));
+  } catch {
+    throw new Error('No SQLite driver available. Install better-sqlite3 or use Node 22.5+ (built-in node:sqlite).');
+  }
+}
 
 export function createDb(file: string): Db {
-  const db = new Database(file);
-  db.pragma('foreign_keys = ON');
+  const db = open(file);
+  db.exec('PRAGMA foreign_keys = ON');
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
