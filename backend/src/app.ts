@@ -2,7 +2,9 @@ import express from 'express';
 import { Db } from './db';
 import { errorHandler } from './middleware/errorHandler';
 import { authRoutes } from './routes/authRoutes';
+import { bookingRoutes } from './routes/bookingRoutes';
 import { eventRoutes } from './routes/eventRoutes';
+import { BookingService } from './services/bookingService';
 import { EventService } from './services/eventService';
 import { AuthService } from './services/authService';
 
@@ -17,6 +19,7 @@ export function createApp({ db, jwtSecret }: AppDeps) {
 
   const authService = new AuthService(db, jwtSecret);
   const eventService = new EventService(db);
+  const bookingService = new BookingService(db);
 
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
@@ -24,6 +27,8 @@ export function createApp({ db, jwtSecret }: AppDeps) {
   app.use('/api/auth', authRoutes(authService, jwtSecret));
 
   app.use('/api/events', eventRoutes(eventService, jwtSecret));
+
+  app.use('/api', bookingRoutes(bookingService, jwtSecret));
 
   app.use(errorHandler);
   return app;
