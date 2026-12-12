@@ -2,6 +2,8 @@ import express from 'express';
 import { Db } from './db';
 import { errorHandler } from './middleware/errorHandler';
 import { authRoutes } from './routes/authRoutes';
+import { eventRoutes } from './routes/eventRoutes';
+import { EventService } from './services/eventService';
 import { AuthService } from './services/authService';
 
 export interface AppDeps {
@@ -14,11 +16,14 @@ export function createApp({ db, jwtSecret }: AppDeps) {
   app.use(express.json());
 
   const authService = new AuthService(db, jwtSecret);
+  const eventService = new EventService(db);
 
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
   app.use('/api/auth', authRoutes(authService, jwtSecret));
+
+  app.use('/api/events', eventRoutes(eventService, jwtSecret));
 
   app.use(errorHandler);
   return app;
