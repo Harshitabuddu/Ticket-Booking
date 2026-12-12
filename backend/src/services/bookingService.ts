@@ -1,8 +1,6 @@
 import { Db } from '../db';
 import { AppError } from '../errors';
 
-export const MAX_TICKETS_PER_BOOKING = 10;
-
 export interface Booking {
   id: number;
   userId: number;
@@ -23,8 +21,8 @@ export class BookingService {
   constructor(private db: Db, private now: () => Date = () => new Date()) {}
 
   book(userId: number, eventId: number, tickets: number): Booking {
-    if (!Number.isInteger(tickets) || tickets < 1 || tickets > MAX_TICKETS_PER_BOOKING) {
-      throw new AppError(400, `Tickets must be a whole number between 1 and ${MAX_TICKETS_PER_BOOKING}`);
+    if (!Number.isInteger(tickets) || tickets < 1) {
+      throw new AppError(400, 'Tickets must be a whole number of at least 1');
     }
 
     // One transaction: check seats, take them and insert the booking atomically, so two requests can't oversell.
