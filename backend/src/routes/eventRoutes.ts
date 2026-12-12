@@ -16,6 +16,9 @@ export function eventRoutes(events: EventService, jwtSecret: string) {
 
   router.get('/', (_req, res) => res.json(events.list()));
 
+  // Declared BEFORE '/:id', otherwise Express would read "search" as an id.
+  router.get('/search', (req, res) => res.json(events.search(req.query)));
+
   router.get('/:id', (req, res) => {
     res.json(events.get(parseId(req.params.id)));
   });
