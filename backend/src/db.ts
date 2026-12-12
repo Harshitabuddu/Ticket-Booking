@@ -15,21 +15,23 @@ export function createDb(file: string): Db {
     );
 
     CREATE TABLE IF NOT EXISTS events (
-      id       INTEGER PRIMARY KEY AUTOINCREMENT,
-      title    TEXT NOT NULL,
-      venue    TEXT NOT NULL,
-      date     TEXT NOT NULL,            -- ISO-8601 UTC string
-      price    REAL NOT NULL CHECK (price >= 0),
-      capacity INTEGER NOT NULL CHECK (capacity >= 1)
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      code            TEXT NOT NULL,
+      name            TEXT NOT NULL,
+      venue           TEXT NOT NULL,
+      category        TEXT NOT NULL,
+      date            TEXT NOT NULL,            -- ISO-8601 UTC string
+      price           REAL NOT NULL CHECK (price >= 0),
+      seats_available INTEGER NOT NULL CHECK (seats_available >= 0)
     );
 
     CREATE TABLE IF NOT EXISTS bookings (
-      id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id    INTEGER NOT NULL REFERENCES users(id),
-      event_id   INTEGER NOT NULL REFERENCES events(id),
-      quantity   INTEGER NOT NULL CHECK (quantity >= 1),
-      status     TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed','cancelled')),
-      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id   INTEGER NOT NULL REFERENCES users(id),
+      event_id  INTEGER NOT NULL REFERENCES events(id),
+      tickets   INTEGER NOT NULL CHECK (tickets >= 1),
+      status    TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed','cancelled')),
+      booked_at TEXT NOT NULL
     );
   `);
   return db;

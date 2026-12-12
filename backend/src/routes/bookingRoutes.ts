@@ -8,15 +8,15 @@ export function bookingRoutes(bookings: BookingService, jwtSecret: string) {
   router.use(authenticate(jwtSecret));
   const userId = (req: unknown) => (req as AuthedRequest).user!.id;
 
-  router.post('/events/:id/bookings', (req, res) => {
-    res.status(201).json(bookings.book(userId(req), parseId(req.params.id), req.body?.quantity));
+  router.post('/events/:id/book', (req, res) => {
+    res.status(201).json(bookings.book(userId(req), parseId(req.params.id), req.body?.tickets));
   });
 
-  router.get('/bookings', (req, res) => {
+  router.get('/bookings/me', (req, res) => {
     res.json(bookings.listForUser(userId(req)));
   });
 
-  router.delete('/bookings/:id', (req, res) => {
+  router.post('/bookings/:id/cancel', (req, res) => {
     res.json(bookings.cancel(userId(req), parseId(req.params.id)));
   });
 

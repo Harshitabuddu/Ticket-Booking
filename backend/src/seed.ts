@@ -15,9 +15,10 @@ async function seed() {
   const events = new EventService(db);
   const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
   if (events.list().length === 0) {
-    events.create({ title: 'Indie Rock Night', venue: 'City Arena', date: inDays(7), price: 499, capacity: 120 });
-    events.create({ title: 'Stand-up Comedy Special', venue: 'Laugh Club', date: inDays(14), price: 299, capacity: 60 });
-    events.create({ title: 'Tech Meetup: TDD in Practice', venue: 'Innovation Hub', date: inDays(21), price: 0, capacity: 40 });
+    events.create({ code: 'ROCK-01', name: 'Indie Rock Night', venue: 'City Arena', category: 'concert', date: inDays(7), price: 499, seatsAvailable: 120 });
+    events.create({ code: 'COMEDY-01', name: 'Stand-up Comedy Special', venue: 'Laugh Club', category: 'theatre', date: inDays(14), price: 299, seatsAvailable: 60 });
+    events.create({ code: 'TECH-01', name: 'Tech Meetup: TDD in Practice', venue: 'Innovation Hub', category: 'conference', date: inDays(21), price: 0, seatsAvailable: 40 });
+    events.create({ code: 'SPORT-01', name: 'City Marathon', venue: 'Riverside Park', category: 'sports', date: inDays(30), price: 150, seatsAvailable: 500 });
   }
   console.log('Seeded. admin@example.com / adminpass123, user@example.com / password123');
 }
