@@ -4,18 +4,24 @@ Full-stack TDD kata: **Node.js + Express + TypeScript** API with **SQLite** (rea
 
 ## Quick start
 
+**Requirements:** Node.js **22.5 or newer** (22 LTS recommended). No C++ build tools needed: the backend uses `better-sqlite3` when it installs, and otherwise falls back automatically to Node's built-in `node:sqlite`. Either way it is a real SQLite database file.
+
+The repo has two separate packages, so run each command **inside** `backend/` or `frontend/` (there is no `package.json` at the repo root).
+
 ```bash
-# 1. Backend  (http://localhost:3000)
+# Terminal 1: backend (http://localhost:3000)
 cd backend
 npm install
-npm run seed          # optional demo data: admin@example.com / adminpass123, user@example.com / password123
-ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=adminpass123 JWT_SECRET=change-me npm run dev
+npm run seed      # demo data: admin@example.com / adminpass123, user@example.com / password123
+npm run dev
 
-# 2. Frontend (http://localhost:5173, proxies /api to the backend)
+# Terminal 2: frontend (http://localhost:5173, proxies /api to the backend)
 cd frontend
 npm install
 npm run dev
 ```
+
+Optional environment variables (PowerShell: `$env:JWT_SECRET="change-me"`; bash: `JWT_SECRET=change-me`):
 
 | Env var | Default | Purpose |
 |---|---|---|
@@ -28,11 +34,12 @@ npm run dev
 
 ```bash
 cd backend  && npm test            # Jest + Supertest (real SQLite file per test)
+cd backend  && npm run test:node-sqlite   # same suite on the built-in node:sqlite driver
 cd frontend && npm test            # Vitest + Testing Library
 ./scripts/test-report.sh           # regenerates docs/TEST_REPORT.md (with coverage)
 ```
 
-Latest run: **backend 112 passed, frontend 16 passed, ~99.2% backend line coverage.** Full output: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
+Latest run: **backend 116 passed, frontend 16 passed, ~99.2% backend line coverage.** Full output: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 ## Architecture
 
