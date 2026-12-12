@@ -41,12 +41,7 @@ export class AuthService {
     const existing = this.db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) throw new AppError(409, 'Email already registered');
 
-    const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const result = this.db
-      .prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'user')")
-      .run(name, email, hash);
-
-    return { id: Number(result.lastInsertRowid), name, email, role: 'user' };
+    return this.insertUser(name, email, password, 'user');
   }
   async login(emailInput: string, password: string): Promise<LoginResult> {
     const email = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
@@ -66,10 +61,15 @@ export class AuthService {
   async ensureAdmin(input: RegisterInput): Promise<void> {
     const email = input.email.trim().toLowerCase();
     if (this.db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return;
-    const hash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-    this.db
-      .prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')")
-      .run(input.name.trim(), email, hash);
+    await this.insertUser(input.name.trim(), email, input.password, 'admin');
+  }
+
+  private async insertUser(name: string, email: string, password: string, role: PublicUser['role']): Promise<PublicUser> {
+    const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const result = this.db
+      .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
+      .run(name, email, hash, role);
+    return { id: Number(result.lastInsertRowid), name, email, role };
   }
 
   getUser(id: number): PublicUser {
