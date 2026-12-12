@@ -49,6 +49,10 @@ export class EventService {
     const merged = { ...existing, ...patch } as EventInput;
     // Only enforce "must be in the future" when the date is actually being changed.
     const clean = this.validate(merged, patch.date !== undefined);
+    const booked = existing.capacity - existing.availableSeats;
+    if (clean.capacity < booked) {
+      throw new AppError(409, `Cannot reduce capacity below the ${booked} seat(s) already booked`);
+    }
     this.db
       .prepare('UPDATE events SET title = ?, venue = ?, date = ?, price = ?, capacity = ? WHERE id = ?')
       .run(clean.title, clean.venue, clean.date, clean.price, clean.capacity, id);
@@ -56,8 +60,15 @@ export class EventService {
   }
 
   delete(id: number): void {
-    this.get(id); // throws 404 if missing
-    this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
+    const event = this.get(id); // throws 404 if missing
+    if (event.availableSeats < event.capacity) {
+      throw new AppError(409, 'Cannot delete an event that has confirmed bookings');
+    }
+    // Only cancelled bookings can remain; remove them first because of the foreign key.
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM bookings WHERE event_id = ?').run(id);
+      this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
+    })();
   }
 
   private validate(input: EventInput, checkFuture = true): EventInput {
