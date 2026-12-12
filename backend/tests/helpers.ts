@@ -43,3 +43,7 @@ export async function userToken(app: any, email = 'user@example.com') {
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+export async function makeUser(db: any, email = 'user@example.com') {
+  return new AuthService(db, 'test-secret').register({ name: 'User', email, password: 'password123' });
+}
