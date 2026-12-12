@@ -65,3 +65,21 @@ describe('/api/events', () => {
     expect((await request(app).get(`/api/events/${body.id}`).set(bearer(admin))).status).toBe(404);
   });
 });
+
+describe('/api/events unique code', () => {
+  it('returns 409 when creating or updating to a duplicate code', async () => {
+    const ctx = createTestDb();
+    const app = createApp({ db: ctx.db, jwtSecret: 'test-secret' });
+    const admin = await adminToken(app, ctx.db);
+    await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ code: 'DUP-1' }));
+    const second = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ code: 'DUP-2' }));
+
+    const dupCreate = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ code: 'DUP-1' }));
+    expect(dupCreate.status).toBe(409);
+    expect(dupCreate.body.error).toContain('DUP-1');
+
+    const dupUpdate = await request(app).put(`/api/events/${second.body.id}`).set(bearer(admin)).send({ code: 'DUP-1' });
+    expect(dupUpdate.status).toBe(409);
+    ctx.cleanup();
+  });
+});
