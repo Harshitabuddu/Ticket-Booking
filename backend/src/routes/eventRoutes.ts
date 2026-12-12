@@ -31,6 +31,10 @@ export function eventRoutes(events: EventService, jwtSecret: string) {
     res.json(events.update(parseId(req.params.id), req.body ?? {}));
   });
 
+  router.post('/:id/add-seats', adminOnly, (req, res) => {
+    res.json(events.addSeats(parseId(req.params.id), req.body?.seats));
+  });
+
   router.delete('/:id', adminOnly, (req, res) => {
     events.delete(parseId(req.params.id));
     res.status(204).send();

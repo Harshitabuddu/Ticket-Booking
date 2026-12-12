@@ -106,6 +106,13 @@ export class EventService {
     return this.get(id);
   }
 
+  addSeats(id: number, seats: number): EventRecord {
+    if (!Number.isInteger(seats) || seats < 1) throw new AppError(400, 'Seats to add must be a whole number of at least 1');
+    this.get(id); // throws 404 if missing
+    this.db.prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?').run(seats, id);
+    return this.get(id);
+  }
+
   delete(id: number): void {
     this.get(id); // throws 404 if missing
     const confirmed = this.db
