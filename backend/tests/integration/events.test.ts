@@ -83,3 +83,23 @@ describe('/api/events unique code', () => {
     ctx.cleanup();
   });
 });
+
+describe('GET /api/events/search', () => {
+  it('filters events, is declared before /:id, requires login, and validates input', async () => {
+    const ctx = createTestDb();
+    const app = createApp({ db: ctx.db, jwtSecret: 'test-secret' });
+    const admin = await adminToken(app, ctx.db);
+    const user = await userToken(app);
+    await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ name: 'Rock Night', category: 'concert', price: 500 }));
+    await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ name: 'Cricket Final', category: 'sports', price: 1000 }));
+
+    const hit = await request(app).get('/api/events/search?category=sports&maxPrice=2000').set(bearer(user));
+    expect(hit.status).toBe(200);
+    expect(hit.body.map((e: { name: string }) => e.name)).toEqual(['Cricket Final']);
+
+    expect((await request(app).get('/api/events/search?name=rock').set(bearer(user))).body).toHaveLength(1);
+    expect((await request(app).get('/api/events/search?minPrice=abc').set(bearer(user))).status).toBe(400);
+    expect((await request(app).get('/api/events/search')).status).toBe(401);
+    ctx.cleanup();
+  });
+});
