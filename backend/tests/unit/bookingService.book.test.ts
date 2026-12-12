@@ -43,10 +43,16 @@ describe('BookingService.book', () => {
     expect(events.get(e.id).seatsAvailable).toBe(5);
   });
 
-  it.each([[0], [-1], [11], [1.5], ['2' as any]])('rejects tickets=%p with 400', (t) => {
+  it.each([[0], [-1], [1.5], ['2' as any], [null as any]])('rejects tickets=%p with 400', (t) => {
     const e = events.create(validEvent({ seatsAvailable: 50 }));
     expect(() => bookings.book(userId, e.id, t)).toThrow(expect.objectContaining({ status: 400 }));
     expect(events.get(e.id).seatsAvailable).toBe(50);
+  });
+
+  it('has no upper limit per booking other than the seats available', () => {
+    const e = events.create(validEvent({ seatsAvailable: 50 }));
+    expect(bookings.book(userId, e.id, 25).tickets).toBe(25);
+    expect(events.get(e.id).seatsAvailable).toBe(25);
   });
 
   it('returns 404 for an unknown event', () => {
