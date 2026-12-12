@@ -11,7 +11,16 @@ export interface EventInput {
 
 export interface EventRecord extends EventInput {
   id: number;
+  availableSeats: number;
 }
+
+// capacity minus seats held by *confirmed* bookings (cancelled ones free their seats).
+const SELECT_EVENT = `
+  SELECT e.*,
+         e.capacity - COALESCE(
+           (SELECT SUM(b.quantity) FROM bookings b WHERE b.event_id = e.id AND b.status = 'confirmed'), 0
+         ) AS availableSeats
+  FROM events e`;
 
 export class EventService {
   // `now` is injectable so tests can control "the current time".
@@ -22,28 +31,28 @@ export class EventService {
     const result = this.db
       .prepare('INSERT INTO events (title, venue, date, price, capacity) VALUES (?, ?, ?, ?, ?)')
       .run(clean.title, clean.venue, clean.date, clean.price, clean.capacity);
-    return { id: Number(result.lastInsertRowid), ...clean };
+    return this.get(Number(result.lastInsertRowid));
   }
 
   list(): EventRecord[] {
-    return this.db.prepare('SELECT * FROM events ORDER BY date ASC').all() as EventRecord[];
+    return this.db.prepare(`${SELECT_EVENT} ORDER BY e.date ASC`).all() as EventRecord[];
   }
 
   get(id: number): EventRecord {
-    const event = this.db.prepare('SELECT * FROM events WHERE id = ?').get(id) as EventRecord | undefined;
+    const event = this.db.prepare(`${SELECT_EVENT} WHERE e.id = ?`).get(id) as EventRecord | undefined;
     if (!event) throw new AppError(404, 'Event not found');
     return event;
   }
 
   update(id: number, patch: Partial<EventInput>): EventRecord {
     const existing = this.get(id);
-    const merged = { ...existing, ...patch };
+    const merged = { ...existing, ...patch } as EventInput;
     // Only enforce "must be in the future" when the date is actually being changed.
     const clean = this.validate(merged, patch.date !== undefined);
     this.db
       .prepare('UPDATE events SET title = ?, venue = ?, date = ?, price = ?, capacity = ? WHERE id = ?')
       .run(clean.title, clean.venue, clean.date, clean.price, clean.capacity, id);
-    return { id, ...clean };
+    return this.get(id);
   }
 
   delete(id: number): void {
