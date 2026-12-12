@@ -25,6 +25,7 @@ export class EventService {
 
   create(input: EventInput): EventRecord {
     const clean = this.validate(input);
+    this.assertCodeAvailable(clean.code);
     const result = this.db
       .prepare('INSERT INTO events (code, name, venue, category, date, price, seats_available) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(clean.code, clean.name, clean.venue, clean.category, clean.date, clean.price, clean.seatsAvailable);
@@ -46,6 +47,7 @@ export class EventService {
     // Seats are changed only through add-seats / bookings, never by editing details.
     const { code, name, venue, category, date, price } = { ...existing, ...patch };
     const clean = this.validate({ code, name, venue, category, date, price, seatsAvailable: existing.seatsAvailable }, patch.date !== undefined);
+    this.assertCodeAvailable(clean.code, id);
     this.db
       .prepare('UPDATE events SET code = ?, name = ?, venue = ?, category = ?, date = ?, price = ? WHERE id = ?')
       .run(clean.code, clean.name, clean.venue, clean.category, clean.date, clean.price, id);
@@ -63,6 +65,12 @@ export class EventService {
       this.db.prepare('DELETE FROM bookings WHERE event_id = ?').run(id);
       this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
     })();
+  }
+
+  // Codes are stored normalised (trimmed, upper-case), so a plain equality check is case-insensitive.
+  private assertCodeAvailable(code: string, exceptId?: number): void {
+    const clash = this.db.prepare('SELECT id FROM events WHERE code = ? AND id IS NOT ?').get(code, exceptId ?? null);
+    if (clash) throw new AppError(409, `Event code "${code}" is already in use`);
   }
 
   private validate(input: EventInput, checkFuture = true): EventInput {

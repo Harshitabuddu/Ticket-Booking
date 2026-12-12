@@ -25,6 +25,9 @@ export function createDb(file: string): Db {
       seats_available INTEGER NOT NULL CHECK (seats_available >= 0)
     );
 
+    -- Safety net: the service checks first for a friendly error, the index guarantees it.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_events_code ON events(code);
+
     CREATE TABLE IF NOT EXISTS bookings (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id   INTEGER NOT NULL REFERENCES users(id),
