@@ -13,6 +13,15 @@ export function createDb(file: string): Db {
       password_hash TEXT NOT NULL,
       role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin'))
     );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      title    TEXT NOT NULL,
+      venue    TEXT NOT NULL,
+      date     TEXT NOT NULL,            -- ISO-8601 UTC string
+      price    REAL NOT NULL CHECK (price >= 0),
+      capacity INTEGER NOT NULL CHECK (capacity >= 1)
+    );
   `);
   return db;
 }

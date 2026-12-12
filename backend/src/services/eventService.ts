@@ -1,0 +1,56 @@
+import { Db } from '../db';
+import { AppError } from '../errors';
+
+export interface EventInput {
+  title: string;
+  venue: string;
+  date: string;
+  price: number;
+  capacity: number;
+}
+
+export interface EventRecord extends EventInput {
+  id: number;
+}
+
+export class EventService {
+  // `now` is injectable so tests can control "the current time".
+  constructor(private db: Db, private now: () => Date = () => new Date()) {}
+
+  create(input: EventInput): EventRecord {
+    const clean = this.validate(input);
+    const result = this.db
+      .prepare('INSERT INTO events (title, venue, date, price, capacity) VALUES (?, ?, ?, ?, ?)')
+      .run(clean.title, clean.venue, clean.date, clean.price, clean.capacity);
+    return { id: Number(result.lastInsertRowid), ...clean };
+  }
+
+  list(): EventRecord[] {
+    return this.db.prepare('SELECT * FROM events ORDER BY date ASC').all() as EventRecord[];
+  }
+
+  get(id: number): EventRecord {
+    const event = this.db.prepare('SELECT * FROM events WHERE id = ?').get(id) as EventRecord | undefined;
+    if (!event) throw new AppError(404, 'Event not found');
+    return event;
+  }
+
+  private validate(input: EventInput): EventInput {
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    const venue = typeof input.venue === 'string' ? input.venue.trim() : '';
+    if (!title) throw new AppError(400, 'Title is required');
+    if (!venue) throw new AppError(400, 'Venue is required');
+
+    const when = new Date(input.date);
+    if (typeof input.date !== 'string' || Number.isNaN(when.getTime())) throw new AppError(400, 'A valid date is required');
+    if (when.getTime() <= this.now().getTime()) throw new AppError(400, 'Event date must be in the future');
+
+    if (typeof input.price !== 'number' || !Number.isFinite(input.price) || input.price < 0) {
+      throw new AppError(400, 'Price must be a number of 0 or more');
+    }
+    if (!Number.isInteger(input.capacity) || input.capacity < 1) {
+      throw new AppError(400, 'Capacity must be a whole number of at least 1');
+    }
+    return { title, venue, date: when.toISOString(), price: input.price, capacity: input.capacity };
+  }
+}
