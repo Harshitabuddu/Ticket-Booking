@@ -30,6 +30,7 @@ export function createApp({ db, jwtSecret }: AppDeps) {
 
   app.use('/api', bookingRoutes(bookingService, jwtSecret));
 
+  app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(errorHandler);
   return app;
 }
