@@ -9,6 +9,7 @@ export interface Booking {
   eventId: number;
   tickets: number;
   status: 'confirmed' | 'cancelled';
+  ticketPrice: number;
   totalPrice: number;
   bookedAt: string;
 }
@@ -39,8 +40,11 @@ export class BookingService {
       this.db.prepare('UPDATE events SET seats_available = seats_available - ? WHERE id = ?').run(tickets, eventId);
       const bookedAt = this.now().toISOString();
       const result = this.db
-        .prepare("INSERT INTO bookings (user_id, event_id, tickets, status, booked_at) VALUES (?, ?, ?, 'confirmed', ?)")
-        .run(userId, eventId, tickets, bookedAt);
+        .prepare(
+          `INSERT INTO bookings (user_id, event_id, tickets, ticket_price, total_price, status, booked_at)
+           VALUES (?, ?, ?, ?, ?, 'confirmed', ?)`,
+        )
+        .run(userId, eventId, tickets, event.price, event.price * tickets, bookedAt);
 
       return {
         id: Number(result.lastInsertRowid),
@@ -48,6 +52,7 @@ export class BookingService {
         eventId,
         tickets,
         status: 'confirmed' as const,
+        ticketPrice: event.price,
         totalPrice: event.price * tickets,
         bookedAt,
       };
@@ -56,17 +61,17 @@ export class BookingService {
 
   cancel(userId: number, bookingId: number): Booking {
     return this.db.transaction(() => {
-      // Scoping the query by user_id means other people's bookings look like "not found".
       const row = this.db
         .prepare(
           `SELECT b.id, b.user_id AS userId, b.event_id AS eventId, b.tickets, b.status, b.booked_at AS bookedAt,
-                  e.price * b.tickets AS totalPrice, e.date
+                  b.ticket_price AS ticketPrice, b.total_price AS totalPrice, e.date
            FROM bookings b JOIN events e ON e.id = b.event_id
-           WHERE b.id = ? AND b.user_id = ?`,
+           WHERE b.id = ?`,
         )
-        .get(bookingId, userId) as (Booking & { date: string }) | undefined;
+        .get(bookingId) as (Booking & { date: string }) | undefined;
 
       if (!row) throw new AppError(404, 'Booking not found');
+      if (row.userId !== userId) throw new AppError(403, 'You can only cancel your own bookings');
       if (row.status === 'cancelled') throw new AppError(409, 'Booking is already cancelled');
       if (new Date(row.date).getTime() <= this.now().getTime()) throw new AppError(400, 'Cannot cancel after the event has started');
 
@@ -81,7 +86,7 @@ export class BookingService {
     return this.db
       .prepare(
         `SELECT b.id, b.user_id AS userId, b.event_id AS eventId, b.tickets, b.status, b.booked_at AS bookedAt,
-                e.price * b.tickets AS totalPrice, e.name AS eventName, e.date AS eventDate
+                b.ticket_price AS ticketPrice, b.total_price AS totalPrice, e.name AS eventName, e.date AS eventDate
          FROM bookings b JOIN events e ON e.id = b.event_id
          WHERE b.user_id = ?
          ORDER BY b.id DESC`,

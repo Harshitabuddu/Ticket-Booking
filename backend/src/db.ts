@@ -33,6 +33,8 @@ export function createDb(file: string): Db {
       user_id   INTEGER NOT NULL REFERENCES users(id),
       event_id  INTEGER NOT NULL REFERENCES events(id),
       tickets   INTEGER NOT NULL CHECK (tickets >= 1),
+      ticket_price REAL NOT NULL,   -- price per ticket AT THE TIME of booking
+      total_price  REAL NOT NULL,   -- ticket_price * tickets, stored so later price edits don't change it
       status    TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed','cancelled')),
       booked_at TEXT NOT NULL
     );
