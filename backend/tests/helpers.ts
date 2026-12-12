@@ -26,3 +26,20 @@ export const validEvent = (over: Record<string, unknown> = {}) => ({
   capacity: 100,
   ...over,
 });
+
+import request from 'supertest';
+import { AuthService } from '../src/services/authService';
+
+export async function adminToken(app: any, db: any, secret = 'test-secret') {
+  await new AuthService(db, secret).ensureAdmin({ name: 'Admin', email: 'admin@example.com', password: 'adminpass123' });
+  const res = await request(app).post('/api/auth/login').send({ email: 'admin@example.com', password: 'adminpass123' });
+  return res.body.token as string;
+}
+
+export async function userToken(app: any, email = 'user@example.com') {
+  await request(app).post('/api/auth/register').send({ name: 'User', email, password: 'password123' });
+  const res = await request(app).post('/api/auth/login').send({ email, password: 'password123' });
+  return res.body.token as string;
+}
+
+export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });

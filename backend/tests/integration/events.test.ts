@@ -1,0 +1,67 @@
+import request from 'supertest';
+import { createApp } from '../../src/app';
+import { adminToken, bearer, createTestDb, daysFromNow, userToken, validEvent } from '../helpers';
+
+describe('/api/events', () => {
+  let ctx: ReturnType<typeof createTestDb>;
+  let app: ReturnType<typeof createApp>;
+  let admin: string;
+  let user: string;
+
+  beforeEach(async () => {
+    ctx = createTestDb();
+    app = createApp({ db: ctx.db, jwtSecret: 'test-secret' });
+    admin = await adminToken(app, ctx.db);
+    user = await userToken(app);
+  });
+  afterEach(() => ctx.cleanup());
+
+  it('admin can create an event (201)', async () => {
+    const res = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: expect.any(Number), title: 'Rock Night', capacity: 100 });
+  });
+
+  it('a normal user cannot create an event (403)', async () => {
+    expect((await request(app).post('/api/events').set(bearer(user)).send(validEvent())).status).toBe(403);
+  });
+
+  it('anonymous requests are rejected (401)', async () => {
+    expect((await request(app).post('/api/events').send(validEvent())).status).toBe(401);
+    expect((await request(app).get('/api/events')).status).toBe(401);
+  });
+
+  it('returns 400 for invalid event data', async () => {
+    const res = await request(app).post('/api/events').set(bearer(admin)).send(validEvent({ capacity: 0 }));
+    expect(res.status).toBe(400);
+  });
+
+  it('any logged-in user can list and fetch events', async () => {
+    const created = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
+    const list = await request(app).get('/api/events').set(bearer(user));
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(1);
+    const one = await request(app).get(`/api/events/${created.body.id}`).set(bearer(user));
+    expect(one.body.title).toBe('Rock Night');
+  });
+
+  it('returns 404 for a missing event and 400 for a non-numeric id', async () => {
+    expect((await request(app).get('/api/events/999').set(bearer(user))).status).toBe(404);
+    expect((await request(app).get('/api/events/abc').set(bearer(user))).status).toBe(400);
+  });
+
+  it('admin can update (200) but a user cannot (403)', async () => {
+    const { body } = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
+    const ok = await request(app).put(`/api/events/${body.id}`).set(bearer(admin)).send({ title: 'Jazz' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.title).toBe('Jazz');
+    expect((await request(app).put(`/api/events/${body.id}`).set(bearer(user)).send({ title: 'x' })).status).toBe(403);
+  });
+
+  it('admin can delete (204) but a user cannot (403)', async () => {
+    const { body } = await request(app).post('/api/events').set(bearer(admin)).send(validEvent());
+    expect((await request(app).delete(`/api/events/${body.id}`).set(bearer(user))).status).toBe(403);
+    expect((await request(app).delete(`/api/events/${body.id}`).set(bearer(admin))).status).toBe(204);
+    expect((await request(app).get(`/api/events/${body.id}`).set(bearer(admin))).status).toBe(404);
+  });
+});
