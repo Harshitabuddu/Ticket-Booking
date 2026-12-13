@@ -18,8 +18,14 @@ async function main() {
     });
   }
 
-  createApp({ db, jwtSecret: JWT_SECRET }).listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
+  // Express 5 calls this callback with an error when the port can't be opened (in use, blocked...).
+  createApp({ db, jwtSecret: JWT_SECRET }).listen(Number(PORT), (err?: Error) => {
+    if (err) {
+      console.error(`Could not start on port ${PORT}: ${err.message}`);
+      console.error('Try another port, e.g. PowerShell: $env:PORT="4000"; npm run dev');
+      process.exit(1);
+    }
+    console.log(`Server listening on http://localhost:${PORT} (SQLite driver: ${db.driver})`);
   });
 }
 
