@@ -96,17 +96,23 @@ Every rule was built as **Red → Green → Refactor** and committed separately 
 
 ## My AI Usage
 
-> ✏️ **Rewrite this in your own words before submitting. The assessment requires which tools you used, how you used them, and your reflection. Everything below must be true to what you actually did.**
+**Tool used:** Claude (Anthropic), in the Claude chat app. I did not use any other AI tool for this assessment.
 
-**Tools:** Claude (Anthropic), in the Claude chat app. *(List any other tool you used.)*
+**How I used it**
+- I gave Claude my tech stack (Node.js, Express, TypeScript, SQLite, JWT, React, Vite, Tailwind) and asked it to build the project step by step with strict Red-Green-Refactor, keeping the business rules in a service layer.
+- I could not attach the assessment at first, so Claude built the first version on an assumed spec. When I shared the real assessment, Claude reworked the project to match it, again test-first: the event model with a unique code, the search endpoint, add-seats, the price stored at booking time, the cancellation rules and the matching frontend.
+- Claude wrote most of the code: the tests, the services, routes and middleware, the React pages, the seed script, the test report script and this README. It also made the commits, and each one has a `Co-authored-by: Claude` trailer.
+- Claude captured the screenshots by running the app in a headless browser.
+- I ran the project on my own Windows PC and used Claude to debug the problems I hit: running commands in the wrong folder, `better-sqlite3` failing to install on newer Node versions (fixed with a fallback to Node's built-in SQLite), and the server not starting on port 3000 (Claude found that its own `server.ts` was hiding the real startup error and fixed it).
 
-**How I used it:** *(Describe it honestly. For example: I asked Claude to scaffold the project and to write each failing test first, then the minimal code, then a refactor. Claude then corrected the model and endpoints once it saw the real assessment. I ran the tests, ...)*
+**What was wrong or had to be corrected**
+- Claude first installed TypeScript 7, which `ts-jest` does not support, so my first "failing" test failed for the wrong reason. The history was redone with TypeScript 5.
+- Claude built the first version on assumptions that did not match the assessment, including an invented 10-tickets-per-booking limit and different field names. These were replaced after I provided the real requirements.
+- Claude wrote a summary of my prompts into `prompts/`, which would not meet the assessment's rule that history must be unedited. It was removed, and `prompts/` holds my real chat export instead.
+- On my PC I confirmed that the backend health check responds and that I can log in with the demo accounts.
 
-**Things I checked, changed or corrected:** *(Be specific. A real example from this build: Claude first installed TypeScript 7, which `ts-jest` doesn't support, so the first "failing" test failed for the wrong reason; the history was redone with TypeScript 5. Another: the first version was built on an assumed spec and was reworked to the real assessment, e.g. renaming fields, adding search, add-seats, unique codes and booking-time prices, and removing an invented 10-ticket limit.)*
-
-**Reflection on how AI changed my workflow:** *(Your own thoughts: what it sped up, what you had to verify, what you learned.)*
-
-Full chat history is in [`prompts/`](prompts/).
+**Reflection**
+Using AI got me a full-stack project with 130+ automated tests in a single day, which I could not have done alone in that time. But the mistakes above (wrong requirements, wrong dependency version, an error message that hid the real problem) were only found by running the app and the tests, not by trusting the AI's output. The main lessons were to give the AI the complete requirements first, to run everything myself, and to read and understand the code well enough to explain it, since I will be asked about it in the interview.
 
 ## Screenshots
 
