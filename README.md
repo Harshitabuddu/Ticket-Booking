@@ -110,4 +110,30 @@ Full chat history is in [`prompts/`](prompts/).
 
 ## Screenshots
 
-Add yours to `docs/screenshots/` and embed them here: login, events list with filters, a sold-out/started event, my bookings (with a cancelled one), admin page.
+**Login**
+
+![Login](docs/screenshots/01-login.png)
+
+**Events list**
+
+![Events](docs/screenshots/02-events-list.png)
+
+**Search and filters**
+
+![Search](docs/screenshots/03-search-filter.png)
+
+**Booking success, and a sold-out event with a disabled Book button**
+
+![Booking](docs/screenshots/04-booking-success-and-sold-out.png)
+
+**My bookings (one cancelled)**
+
+![Bookings](docs/screenshots/05-my-bookings.png)
+
+**Admin: create, edit, delete, add seats**
+
+![Admin](docs/screenshots/06-admin.png)
+
+**Duplicate event code rejected**
+
+![Duplicate code](docs/screenshots/07-admin-duplicate-code-error.png)
